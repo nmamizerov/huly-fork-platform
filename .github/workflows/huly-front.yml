@@ -1,0 +1,36 @@
+name: Publish Huly front
+
+on:
+  push:
+    tags: ['front-*']
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Install dependencies
+        run: node common/scripts/install-run-rush.js install
+      - name: Build front
+        env:
+          DOCKER_VERSION: ${{ github.sha }}
+        run: node common/scripts/install-run-rush.js docker:build --to @hcengineering/pod-front
+      - name: Publish image
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/huly-front:${GITHUB_SHA}"
+          docker tag "hardcoreeng/front:${GITHUB_SHA}" "$image"
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$image"
+          echo "HULY_FRONT_IMAGE=${image}" >> "$GITHUB_STEP_SUMMARY"
