@@ -19,6 +19,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
+      - name: Check front version against the pinned server release
+        run: test "$(node common/scripts/show_tag.js)" = "$(cat common/scripts/version.txt)"
       - name: Install dependencies
         run: node common/scripts/install-run-rush.js install
       - name: Build front

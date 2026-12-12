@@ -18,8 +18,20 @@ const exec = require('child_process').exec
 exec('git describe --tags --abbrev=0', (err, stdout, stderr) => {
   if (err !== null) {
     console.log('"0.6.0"')
+    return
   }
-  const rawVersion = stdout.trim().replace('v', '').replace('s', '').split('.')
+  const tag = stdout.trim()
+  if (tag.startsWith('front-')) {
+    const release = /^front-(\d+\.\d+\.\d+)-\d+$/.exec(tag)
+    if (release === null) {
+      console.error('Expected front-<major>.<minor>.<patch>-<release>')
+      process.exitCode = 1
+      return
+    }
+    console.log(JSON.stringify(release[1]))
+    return
+  }
+  const rawVersion = tag.replace('v', '').replace('s', '').split('.')
   if (rawVersion.length === 3) {
     const version = {
       major: parseInt(rawVersion[0]),
