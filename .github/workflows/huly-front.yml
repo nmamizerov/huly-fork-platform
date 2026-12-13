@@ -4,6 +4,10 @@ on:
   push:
     tags: ['front-*']
 
+concurrency:
+  group: huly-front-release
+  cancel-in-progress: false
+
 permissions:
   contents: read
   packages: write
@@ -38,3 +42,27 @@ jobs:
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker push "$image"
           echo "HULY_FRONT_IMAGE=${image}" >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    needs: publish
+    if: ${{ vars.COOLIFY_APP_UUID != '' }}
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - name: Select published image and queue Coolify deployment
+        env:
+          COOLIFY_URL: ${{ vars.COOLIFY_URL }}
+          APP_UUID: ${{ vars.COOLIFY_APP_UUID }}
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+        run: |
+          set -euo pipefail
+          : "${COOLIFY_URL:?Missing COOLIFY_URL}" "${COOLIFY_TOKEN:?Missing COOLIFY_TOKEN}"
+          api="${COOLIFY_URL%/}/api/v1"
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/huly-front:${GITHUB_SHA}"
+          auth=(-H "Authorization: Bearer ${COOLIFY_TOKEN}")
+          request=(curl --proto '=https' --fail --silent --show-error --max-time 60)
+          payload=$(jq -nc --arg image "$image" '{key:"HULY_FRONT_IMAGE",value:$image,is_preview:false}')
+          "${request[@]}" "${auth[@]}" -X PATCH --json "$payload" "$api/applications/$APP_UUID/envs" >/dev/null
+          response=$("${request[@]}" "${auth[@]}" -X POST "$api/deploy?uuid=$APP_UUID")
+          deployment=$(jq -er '.deployments[0].deployment_uuid | strings | select(length > 0)' <<< "$response")
+          printf 'Coolify queued deployment `%s` for `%s`.\n' "$deployment" "$image" >> "$GITHUB_STEP_SUMMARY"
