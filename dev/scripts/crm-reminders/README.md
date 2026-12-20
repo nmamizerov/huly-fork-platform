@@ -1,3 +1,5 @@
+> Legacy setup for front-0.7.426-4 only. For the embedded worker see [automatic CRM setup](../../../docs/huly-crm/README.md). Do not run both workers for the same workspace.
+
 # Personal CRM reminders on CRM Test
 
 The time plugin stores private ToDos in the crmReminders collection on issues, people and organizations. The current employee owns the ToDo. The server worker runs independently of the browser and delivers Huly Inbox notifications for one test employee. It does not send push notifications or email.

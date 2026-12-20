@@ -20,6 +20,7 @@ import { StorageConfiguration } from '@hcengineering/server-core'
 import { buildStorageFromConfig, storageConfigFromEnv } from '@hcengineering/server-storage'
 import serverToken from '@hcengineering/server-token'
 import { start } from '.'
+import { startCrmService } from './crmService'
 
 export function startFront (ctx: MeasureContext, extraConfig?: Record<string, string | undefined>): void {
   const SERVER_PORT = parseInt(process.env.SERVER_PORT ?? '8080')
@@ -162,7 +163,10 @@ export function startFront (ctx: MeasureContext, extraConfig?: Record<string, st
   console.log('Starting Front service with', config)
   const shutdown = start(ctx, config, SERVER_PORT, extraConfig)
 
+  const stopCrm = startCrmService(accountsUrlInternal ?? accountsUrl)
+
   const close = (): void => {
+    stopCrm()
     void storageAdapter.close()
     console.trace('Exiting from server')
     console.log('Shutdown request accepted')
