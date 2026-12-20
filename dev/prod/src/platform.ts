@@ -144,7 +144,7 @@ import '@hcengineering/ai-assistant-assets'
 import '@hcengineering/rating-assets'
 
 import { coreId } from '@hcengineering/core'
-import presentation, { loadServerConfig, createFileStorage, presentationId } from '@hcengineering/presentation'
+import presentation, { setSpotlightProvider, loadServerConfig, createFileStorage, presentationId } from '@hcengineering/presentation'
 
 import { setMetadata } from '@hcengineering/platform'
 import { initThemeStore, setDefaultLanguage } from '@hcengineering/theme'
@@ -627,6 +627,10 @@ export async function configurePlatform() {
   addLocation(analyticsCollectorId, async () => await import('@hcengineering/analytics-collector-resources'))
   addLocation(aiBotId, async () => await import('@hcengineering/ai-bot-resources'))
 
+  setSpotlightProvider(async (client, query, results) => {
+    const tracker = await import(/* webpackChunkName: "tracker" */ '@hcengineering/tracker-resources')
+    return await tracker.searchSpotlightContacts(client, query, results)
+  })
   addLocation(trackerId, async () => await import(/* webpackChunkName: "tracker" */ '@hcengineering/tracker-resources'))
   addLocation(boardId, async () => await import(/* webpackChunkName: "board" */ '@hcengineering/board-resources'))
   addLocation(hrId, async () => await import(/* webpackChunkName: "hr" */ '@hcengineering/hr-resources'))

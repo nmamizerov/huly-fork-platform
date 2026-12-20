@@ -15,11 +15,12 @@
 <script lang="ts">
   import contact, { Contact, getFirstName, getLastName, getName, Person } from '@hcengineering/contact'
   import type { Class, Doc, DocumentQuery, FindOptions, Ref } from '@hcengineering/core'
-  import type { Asset, IntlString } from '@hcengineering/platform'
+  import { type Asset, type IntlString, getEmbeddedLabel } from '@hcengineering/platform'
   import presentation, { getClient, ObjectCreate, ObjectPopup } from '@hcengineering/presentation'
-  import { AnySvelteComponent, Label } from '@hcengineering/ui'
+  import { AnySvelteComponent, Label, languageStore } from '@hcengineering/ui'
   import UserInfo from './UserInfo.svelte'
-  import { createEventDispatcher } from 'svelte'
+  import { createEventDispatcher, onDestroy } from 'svelte'
+  import { channelMatches } from '../contactSearch'
 
   export let _class: Ref<Class<Contact>>
   export let options: FindOptions<Contact> | undefined = undefined
@@ -53,6 +54,39 @@
     return aName.localeCompare(bName)
   }
 
+  export let preferredCompany: Ref<Contact> | undefined = undefined
+  $: channelSearch = _class === contact.class.Contact || _class === contact.class.Person || _class === contact.class.Organization
+  $: hint = channelSearch && placeholder === presentation.string.Search
+    ? getEmbeddedLabel($languageStore === 'ru' ? 'Имя, телефон, почта или Telegram' : 'Name, phone, email or Telegram')
+    : placeholder
+  let members = new Set<Ref<Doc>>()
+  let hits = new Map<Ref<Doc>, string>()
+  let input = ''
+  let generation = 0
+  let timer: ReturnType<typeof setTimeout>
+  if (preferredCompany) {
+    void client.findAll(contact.class.Member, { attachedTo: preferredCompany }).then(rows => {
+      members = new Set(rows.map(row => row.contact))
+    }).catch(console.error)
+  }
+  function searchChannels (text: string): void {
+    input = text.trim()
+    const request = ++generation
+    clearTimeout(timer)
+    hits = new Map()
+    if (!input || !channelSearch) return
+    timer = setTimeout(() => {
+      void channelMatches(client, input).then(result => {
+        if (request === generation) hits = result
+      }).catch(console.error)
+    }, 180)
+  }
+  onDestroy(() => { clearTimeout(timer); generation++ })
+  $: extraIds = input ? [...hits.keys()] : [...members]
+  function preferredSort (priority: Set<Ref<Doc>>, compare: typeof sort): typeof sort {
+    return (a, b) => Number(priority.has(b._id)) - Number(priority.has(a._id)) || compare(a, b)
+  }
+  $: compare = preferredSort(members, sort)
   const dispatch = createEventDispatcher()
 
   $: _create =
@@ -74,11 +108,13 @@
   {multiSelect}
   {allowDeselect}
   {titleDeselect}
-  {placeholder}
+  placeholder={hint}
   type={'object'}
   docQuery={readonly ? { ...docQuery, _id: { $in: selectedUsers } } : docQuery}
   {filter}
-  {sort}
+  sort={compare}
+  {extraIds}
+  on:search={(e) => searchChannels(e.detail)}
   groupBy={'_class'}
   bind:selectedObjects={selectedUsers}
   bind:ignoreObjects={ignoreUsers}
@@ -92,7 +128,11 @@
 >
   <svelte:fragment slot="item" let:item={person}>
     <div class="flex-row-center flex-grow">
+      {#if members.has(person._id)}
+        <span class="member" title={$languageStore === 'ru' ? 'Участник компании' : 'Company member'}>★</span>
+      {/if}
       <UserInfo size={'smaller'} value={person} {icon} />
+      {#if hits.has(person._id)}<span class="match">{hits.get(person._id)}</span>{/if}
     </div>
   </svelte:fragment>
 
@@ -105,3 +145,8 @@
     </div>
   </svelte:fragment>
 </ObjectPopup>
+
+<style>
+  .member { color: var(--theme-caption-color); margin-right: .4rem; }
+  .match { margin-left: .5rem; color: var(--theme-caption-color); font-size: .75rem; overflow-wrap: anywhere; }
+</style>

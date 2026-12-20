@@ -1,11 +1,15 @@
 <script lang="ts">
   import { DocumentQuery, Ref, Space, WithLookup } from '@hcengineering/core'
   import { Asset, IntlString, translateCB } from '@hcengineering/platform'
-  import { ComponentExtensions } from '@hcengineering/presentation'
+  import { getName } from '@hcengineering/contact'
+  import { createReminderList, filterReminders } from '../../reminderList'
+  import { searchTracker, type ContactHit } from '../../contactSearch'
+  import { getClient, ComponentExtensions } from '@hcengineering/presentation'
   import { Issue, TrackerEvents } from '@hcengineering/tracker'
-  import { IModeSelector, themeStore } from '@hcengineering/ui'
+  import { IModeSelector, languageStore, themeStore } from '@hcengineering/ui'
   import { ViewOptions, Viewlet } from '@hcengineering/view'
-  import { FilterBar, SpaceHeader, ViewletContentView, ViewletSettingButton } from '@hcengineering/view-resources'
+  import { openDoc, restrictionStore, FilterBar, SpaceHeader, ViewletContentView, ViewletSettingButton } from '@hcengineering/view-resources'
+  import { onDestroy } from 'svelte'
   import tracker from '../../plugin'
   import CreateIssue from '../CreateIssue.svelte'
 
@@ -22,11 +26,39 @@
 
   let search = ''
   let searchQuery: DocumentQuery<Issue> = { ...query }
-  function updateSearchQuery (search: string): void {
-    searchQuery = search === '' ? { ...query } : { ...query, $search: search }
+  const client = getClient()
+  let contactHits: ContactHit[] = []
+  let timer: ReturnType<typeof setTimeout>
+  let generation = 0
+
+  function updateSearchQuery (scope: DocumentQuery<Issue>, raw: string, encoded: string): void {
+    const current = ++generation
+    clearTimeout(timer)
+    contactHits = []
+    if (!encoded || raw.trim() !== encoded) {
+      searchQuery = encoded ? { ...scope, $search: encoded } : { ...scope }
+      return
+    }
+    timer = setTimeout(() => {
+      void searchTracker(client, raw.trim(), encoded, scope).then(result => {
+        if (generation !== current) return
+        contactHits = result.contacts
+        searchQuery = result.query
+      }).catch(() => {
+        if (generation === current) searchQuery = { ...scope, $search: encoded }
+      })
+    }, 180)
   }
-  $: if (query) updateSearchQuery(search)
-  let resultQuery: DocumentQuery<Issue> = { ...searchQuery }
+  $: updateSearchQuery(query, search, search.trim())
+  onDestroy(() => {
+    generation++
+    clearTimeout(timer)
+  })
+  const reminders = createReminderList()
+  let reminderMode = 'all'
+  let filteredQuery: DocumentQuery<Issue> = { ...searchQuery }
+  $: resultQuery = filterReminders(filteredQuery, reminderMode, $reminders)
+  $: ru = $languageStore === 'ru'
 
   $: if (title) {
     translateCB(title, {}, $themeStore.language, (res) => {
@@ -49,6 +81,12 @@
   {modeSelectorProps}
 >
   <svelte:fragment slot="header-tools">
+    <select class="reminder-filter" class:active={reminderMode !== 'all'} bind:value={reminderMode}
+      aria-label={ru ? 'Мои напоминания' : 'My reminders'}>
+      <option value="all">{ru ? 'Все сделки' : 'All issues'}</option>
+      <option value="none">{ru ? 'Без напоминаний' : 'No reminders'}</option>
+      <option value="overdue">{ru ? 'С просроченными' : 'Overdue reminders'}</option>
+    </select>
     <ViewletSettingButton bind:viewOptions bind:viewlet />
   </svelte:fragment>
 
@@ -72,9 +110,19 @@
   {space}
   query={searchQuery}
   {viewOptions}
-  on:change={(e) => (resultQuery = e.detail)}
+  on:change={(e) => (filteredQuery = e.detail)}
 />
 <slot name="afterHeader" />
+{#if contactHits.length}
+  <div class="contact-results">
+    {#each contactHits as hit (hit.contact._id)}
+      <button disabled={$restrictionStore.disableNavigation} on:click={() => openDoc(client.getHierarchy(), hit.contact)}>
+        <strong>{getName(client.getHierarchy(), hit.contact)}</strong>
+        <span>{hit.value}</span>
+      </button>
+    {/each}
+  </div>
+{/if}
 {#if viewlet && viewOptions}
   <ViewletContentView
     _class={tracker.class.Issue}
@@ -88,3 +136,37 @@
     createItemDialogProps={{ shouldSaveDraft: true }}
   />
 {/if}
+
+<style lang="scss">
+  .contact-results {
+    display: flex;
+    flex-shrink: 0;
+    gap: .5rem;
+    overflow-x: auto;
+    padding: .5rem 1rem;
+    button {
+      display: flex;
+      gap: .5rem;
+      white-space: nowrap;
+      border: 1px solid var(--divider-color);
+      border-radius: .5rem;
+      padding: .4rem .65rem;
+      color: var(--theme-content-color);
+      cursor: pointer;
+      &:hover { background: var(--theme-button-hovered); }
+    }
+    span { color: var(--theme-caption-color); }
+  }
+
+  .reminder-filter {
+    border: 1px solid var(--divider-color);
+    border-radius: .4rem;
+    color: var(--theme-content-color);
+    background: var(--theme-bg-color);
+    padding: .3rem;
+    cursor: pointer;
+    font-size: .8rem;
+    max-width: 11rem;
+  }
+  .reminder-filter.active { color: var(--theme-caption-color); font-weight: 600; }
+</style>

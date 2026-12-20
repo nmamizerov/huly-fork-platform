@@ -79,7 +79,7 @@
 
 <style lang="scss">
   .icon-place {
-    width: 1.75rem;
+    min-width: 1.75rem;
   }
 
   .emoji {

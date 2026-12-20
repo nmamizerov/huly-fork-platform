@@ -103,6 +103,13 @@ async function doFulltextSearch (
 
 const categoriesByContext = new Map<string, ObjectSearchCategory[]>()
 
+type SpotlightProvider = (client: TxOperations, query: string, results: Promise<SearchResultDoc[]>) => Promise<SearchResultDoc[]>
+let spotlightProvider: SpotlightProvider | undefined
+
+export function setSpotlightProvider (provider: SpotlightProvider): void {
+  spotlightProvider = provider
+}
+
 export async function searchFor (
   context: 'mention' | 'spotlight',
   query: string,
@@ -122,14 +129,20 @@ export async function searchFor (
     return { items: [], query }
   }
 
-  const classesToSearch: Array<Ref<Class<Doc>>> = []
   const cats = category === undefined ? categories : categories.filter((it) => it._id === category)
-  for (const cat of cats) {
-    if (cat.classToSearch !== undefined) {
-      classesToSearch.push(cat.classToSearch)
-    }
+  const fulltext = doFulltextSearch(client, cats, query, limit)
+  const extra = context === 'spotlight' && spotlightProvider !== undefined
+    ? spotlightProvider(client, query, fulltext.then(groups => groups.flatMap(group => group.items))).catch((err) => {
+        console.error('Spotlight provider failed', err)
+        return []
+      })
+    : Promise.resolve([])
+  const [sections, matches] = await Promise.all([fulltext, extra])
+  for (const section of sections) {
+    const linked = matches.filter(item => item.doc._class === section.category.classToSearch)
+    if (linked.length === 0) continue
+    const ids = new Set(linked.map(item => item.id))
+    section.items = linked.concat(section.items.filter(item => !ids.has(item.doc._id)))
   }
-
-  const sections = await doFulltextSearch(client, cats, query, limit)
   return { items: packSearchResultsForListView(sections), query }
 }

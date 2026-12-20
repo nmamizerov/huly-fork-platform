@@ -34,6 +34,7 @@ import {
   type RelatedDocument,
   type WithLookup
 } from '@hcengineering/core'
+import { channelMatches } from './contactSearch'
 import login from '@hcengineering/login'
 import { getResource, type IntlString, type Resources } from '@hcengineering/platform'
 import { MessageBox, getBlobRef, getClient, type ObjectSearchResult } from '@hcengineering/presentation'
@@ -158,6 +159,8 @@ import {
 
 export * from './utils'
 export * from './workspaceMemberStatus'
+export { channelMatches, trackerReferences } from './contactSearch'
+export { default as DealParty } from './components/DealParty.svelte'
 export { employeeByIdStore } from './utils'
 export * from './assignee'
 export * from './translation'
@@ -231,7 +234,15 @@ async function queryContact (
   filter?: { in?: RelatedDocument[], nin?: RelatedDocument[] }
 ): Promise<ObjectSearchResult[]> {
   const q: DocumentQuery<Contact> = { name: { $like: `%${search}%` } }
-  return await doContactQuery(_class, q, filter, client)
+  const [named, matches] = await Promise.all([
+    doContactQuery(_class, q, filter, client),
+    channelMatches(client, search)
+  ])
+  const seen = new Set(named.map(item => item.doc._id))
+  const ids = [...matches.keys()].filter(id => !seen.has(id) &&
+    (filter?.in == null || filter.in.some(v => v._id === id)) && !filter?.nin?.some(v => v._id === id))
+  if (!ids.length) return named
+  return named.concat(await doContactQuery(_class, { _id: { $in: ids as Ref<Contact>[] } }, undefined, client))
 }
 
 async function queryEmployee (
@@ -486,3 +497,6 @@ export default async (): Promise<Resources> => ({
     Permissions: permissionsStore
   }
 })
+
+export { dealReminders, type NextReminderData } from './dealReminders'
+export { default as NextReminder } from './components/NextReminder.svelte'

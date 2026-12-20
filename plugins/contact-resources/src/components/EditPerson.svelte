@@ -14,6 +14,7 @@
 // limitations under the License.
 -->
 <script lang="ts">
+  import TrackerDeals from './TrackerDeals.svelte'
   import { Channel, Person, combineName, getCurrentEmployee, getFirstName, getLastName } from '@hcengineering/contact'
   import { AccountRole, Ref, getCurrentAccount, hasAccountRole, type AccountUuid } from '@hcengineering/core'
   import { AttributeEditor, createQuery, getClient, hasResource } from '@hcengineering/presentation'
@@ -189,6 +190,7 @@
       </Scroller>
     </div>
   </div>
+  {#if channels === undefined}<TrackerDeals {object} />{/if}
   {#if personRating != null && hasResource(ratingPlugin.component.RatingRing)}
     <div class="flex-row-center mt-2">
       <Component is={ratingPlugin.component.RatingActivities} props={{ rating: personRating }} />

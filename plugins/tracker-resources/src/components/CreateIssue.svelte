@@ -50,6 +50,7 @@
     SpaceSelector
   } from '@hcengineering/presentation'
   import tags, { type TagElement, TagReference } from '@hcengineering/tags'
+  import { type DealSource, dealTypes, syncNewDealMembers } from '../dealMembers'
   import { TaskType } from '@hcengineering/task'
   import { TaskKindSelector } from '@hcengineering/task-resources'
   import { EmptyMarkup, isEmptyMarkup } from '@hcengineering/text'
@@ -76,6 +77,7 @@
     FocusHandler,
     IconAttachment,
     Label,
+    languageStore,
     showPopup,
     themeStore
   } from '@hcengineering/ui'
@@ -106,6 +108,7 @@
   export let relatedTo: Doc | undefined
   export let shouldSaveDraft: boolean = true
   export let parentIssue: Issue | undefined
+  export let dealSource: DealSource | undefined = undefined
   export let originalIssue: Issue | undefined
 
   const mDraftController = new MultipleDraftController(tracker.ids.IssueDraft)
@@ -132,6 +135,14 @@
   let object = getDefaultObjectFromDraft() ?? getDefaultObject(id)
   let isAssigneeTouched = false
   let kind: Ref<TaskType> | undefined = undefined
+  const types = dealSource ? dealTypes() : []
+  const dealFilter = dealSource ? { type: { $in: types.map(t => t.type.parent) } } : {}
+  let selectedParty = dealSource?.choices.length === 1 ? dealSource.choices[0].id : undefined
+  $: ru = $languageStore === 'ru'
+  $: fields = types.find(t => t.type._id === kind && t.type.parent === currentProject?.type)
+  $: if (dealSource && currentProject && fields && object.status && !fields.type.statuses.includes(object.status)) {
+    object.status = currentProject.defaultIssueStatus ?? fields.type.statuses[0]
+  }
 
   let templateId: Ref<IssueTemplate> | undefined = draft?.template?.template
   let appliedTemplateId: Ref<IssueTemplate> | undefined = draft?.template?.template
@@ -233,6 +244,8 @@
   $: updateIssueStatusId(object, currentProject)
   $: updateAssigneeId(object, currentProject)
   $: canSave =
+    (!dealSource || (fields !== undefined && currentProject?._id === _space &&
+      (dealSource.choices.length < 2 || selectedParty != null))) &&
     descriptionBox != null &&
     getTitle(object.title ?? '').length > 0 &&
     object.status !== undefined &&
@@ -446,6 +459,8 @@
   }
 
   async function createIssue (): Promise<void> {
+    const dealFields = fields
+    const party = selectedParty
     const _id: Ref<Issue> = generateId()
     if (
       !canSave ||
@@ -528,6 +543,14 @@
         _id
       )
       await docCreateManager.commit(operations, _id, currentProject, value, 'post')
+      if (dealSource && dealFields) {
+        const person = dealSource.person ?? party
+        const company = dealSource.company ?? party
+        await operations.createMixin(_id, tracker.class.Issue, _space, dealFields.mixin, {
+          ...(person ? { [dealFields.person]: person } : {}),
+          ...(company ? { [dealFields.company]: company } : {})
+        })
+      }
       for (const label of object.labels) {
         await operations.addCollection(label._class, label.space, _id, tracker.class.Issue, 'labels', {
           title: label.title,
@@ -550,6 +573,9 @@
 
       await descriptionBox?.createAttachments(_id, operations)
       const result = await operations.commit()
+      if (result.result) {
+        await syncNewDealMembers(_id, kind).catch((err) => Analytics.handleError(err))
+      }
 
       const parents: IssueParentInfo[] =
         parentIssue != null
@@ -697,6 +723,9 @@
   }
 
   async function findDefaultSpace (): Promise<Project | undefined> {
+    if (dealSource) {
+      return await client.findOne(tracker.class.Project, { ...dealFilter, archived: false, members: me.uuid })
+    }
     let targetRef: Ref<Project> | undefined
     if (relatedTo !== undefined) {
       const targets = await client.findAll(tracker.class.RelatedIssueTarget, {})
@@ -783,6 +812,7 @@
     <SpaceSelector
       _class={tracker.class.Project}
       query={{
+        ...dealFilter,
         archived: false,
         members: getCurrentAccount().uuid
       }}
@@ -904,6 +934,27 @@
       component={object.component}
       bind:subIssues={object.subIssues}
     />
+  {/if}
+  {#if dealSource}
+    <div class="flex-row-center gap-2 p-2" style="flex-wrap: wrap">
+      <strong>{dealSource.name}</strong>
+      {#if dealSource.choices.length === 1}
+        <span>· {dealSource.choices[0].name}</span>
+      {:else if dealSource.choices.length > 1}
+        <label>
+          {dealSource.person ? (ru ? 'Компания' : 'Company') : (ru ? 'Контакт' : 'Contact')}
+          <select bind:value={selectedParty} style="color: inherit; background: transparent; padding: .3rem">
+            <option value={undefined} disabled>{ru ? 'Выберите' : 'Select'}</option>
+            {#each dealSource.choices as choice}
+              <option value={choice.id}>{choice.name}</option>
+            {/each}
+          </select>
+        </label>
+      {/if}
+      {#if !fields}
+        <span>{ru ? 'Выберите проект и тип сделки' : 'Select a project and deal type'}</span>
+      {/if}
+    </div>
   {/if}
   <DocCreateExtComponent manager={docCreateManager} kind={'body'} space={currentProject} props={extraProps} />
   <svelte:fragment slot="pool">

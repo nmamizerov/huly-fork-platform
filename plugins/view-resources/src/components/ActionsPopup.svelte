@@ -257,6 +257,7 @@
     if (query !== '' && query.indexOf('/') !== 0) {
       searchItems = (await searchFor('spotlight', query)).items
     }
+    if (query !== search) return
     items = packSearchAndActions(searchItems, filteredActions)
   })
 
@@ -540,7 +541,8 @@
     }
 
     .actionsSearchItem {
-      height: 2.25rem;
+      min-height: 2.25rem;
+      height: auto;
       display: flex;
       margin: 0.25rem;
     }

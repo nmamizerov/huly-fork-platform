@@ -42,6 +42,7 @@
 
   export let _class: Ref<Class<Contact>>
   export let _previewClass: Ref<Class<Contact>> = contact.class.Contact
+  export let preferredCompany: Ref<Contact> | undefined = undefined
   export let excluded: Ref<Contact>[] | undefined = undefined
   export let options: FindOptions<Contact> | undefined = undefined
   export let docQuery: DocumentQuery<Contact> | undefined = undefined
@@ -90,6 +91,7 @@
           _class,
           options,
           docQuery,
+          preferredCompany,
           ignoreUsers: excluded ?? [],
           icon,
           allowDeselect,

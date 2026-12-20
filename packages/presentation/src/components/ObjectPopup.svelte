@@ -40,6 +40,7 @@
   export let allowDeselect: boolean = false
   export let titleDeselect: IntlString | undefined = undefined
   export let placeholder: IntlString = presentation.string.Search
+  export let extraIds: Ref<Doc>[] = []
   export let selectedObjects: Ref<Doc>[] = []
   export let ignoreObjects: Ref<Doc>[] = []
   export let shadows: boolean = true
@@ -79,7 +80,21 @@
   let search: string = ''
   let objects: Doc[] = []
   let selObjects: Doc[] = []
-  let resObjects: Doc[] = []
+  let baseObjects: Doc[] = []
+  let extraObjects: Doc[] = []
+  const extraQuery = createQuery()
+  $: if (extraIds.length) {
+    const allowed = extraIds.filter(id => !ignoreObjects.includes(id) &&
+      (typeof docQuery?._id !== 'string' || docQuery._id === id) &&
+      (!_idExtra.$in || _idExtra.$in.includes(id)) && !_idExtra.$nin?.includes(id))
+    extraQuery.query(_class, { ...docQuery, _id: { ..._idExtra, $in: allowed } }, rows => { extraObjects = rows }, options)
+  } else {
+    extraQuery.unsubscribe()
+    extraObjects = []
+  }
+  $: resObjects = extraObjects.length
+    ? [...new Map([...extraObjects, ...baseObjects].map(doc => [doc._id, doc])).values()].sort(sort)
+    : baseObjects
 
   let extraItems: Ref<Doc>[] = []
 
@@ -123,7 +138,7 @@
     fquery,
     (result) => {
       result.sort(sort)
-      resObjects = result
+      baseObjects = result
     },
     { ...(options ?? {}), limit: 200 }
   )
@@ -194,7 +209,10 @@
   }}
   on:close
   on:changeContent
-  on:search={(e) => (search = e.detail)}
+  on:search={(e) => {
+    search = e.detail
+    dispatch('search', search)
+  }}
   on:created={(doc) => {
     created.push(doc.detail)
     if (!multiSelect) dispatch('created', doc.detail)

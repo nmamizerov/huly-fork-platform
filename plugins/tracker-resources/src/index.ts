@@ -39,6 +39,8 @@ import {
   showPopup,
   themeStore
 } from '@hcengineering/ui'
+import { searchDealContacts } from './contactSearch'
+export { searchSpotlightContacts } from './contactSearch'
 import ComponentEditor from './components/components/ComponentEditor.svelte'
 import ComponentFilterValuePresenter from './components/components/ComponentFilterValuePresenter.svelte'
 import ComponentPresenter from './components/components/ComponentPresenter.svelte'
@@ -156,6 +158,8 @@ import { componentStore, grouppingComponentManager } from './component'
 import PriorityIcon from './components/activity/PriorityIcon.svelte'
 import StatusIcon from './components/activity/StatusIcon.svelte'
 import DeleteComponentPresenter from './components/components/DeleteComponentPresenter.svelte'
+import SpotlightTitle from './components/issues/SpotlightTitle.svelte'
+import SpotlightStatus from './components/issues/SpotlightStatus.svelte'
 import IssueStatusIcon from './components/issues/IssueStatusIcon.svelte'
 import MoveIssues from './components/issues/Move.svelte'
 import PriorityIconPresenter from './components/issues/PriorityIconPresenter.svelte'
@@ -223,6 +227,11 @@ export async function queryIssue<D extends Issue> (
     }
   }
 
+  const linked = await searchDealContacts(client, search, q._id == null ? {} : { _id: q._id })
+  if (linked.ids.length) {
+    const issues = await client.findAll<Issue>(_class, { _id: { $in: linked.ids } }, { limit: 200 })
+    for (const doc of issues) numbered.set(doc._id, doc)
+  }
   return Array.from(numbered.values()).map((e) => ({
     doc: e,
     title: e.identifier,
@@ -479,6 +488,8 @@ export default async (): Promise<Resources> => ({
     SettingsRelatedTargets,
     TimePresenter,
     EstimationValueEditor,
+    SpotlightStatus,
+    SpotlightTitle,
     IssueStatusIcon,
     MilestoneStatusIcon,
     PriorityIconPresenter,

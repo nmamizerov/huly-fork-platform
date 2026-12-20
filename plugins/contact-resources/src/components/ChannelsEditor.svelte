@@ -34,6 +34,7 @@
   export let size: ButtonSize = 'small'
   export let length: 'short' | 'full' = 'full'
   export let shape: 'circle' | undefined = 'circle'
+  export let showValues = false
   export let restricted: Ref<ChannelProvider>[] = []
 
   let channels: Channel[] = []
@@ -91,6 +92,7 @@
   {integrations}
   {editable}
   {restricted}
+  {showValues}
   {shape}
   {focusIndex}
   on:remove={(e) => {

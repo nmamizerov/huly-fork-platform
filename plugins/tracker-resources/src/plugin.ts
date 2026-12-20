@@ -372,6 +372,8 @@ export default mergeIds(trackerId, tracker, {
     IssueTemplatePresenter: '' as AnyComponent,
     SubIssuesSelector: '' as AnyComponent,
     IconWithEmoji: '' as Asset,
+    SpotlightStatus: '' as AnyComponent,
+    SpotlightTitle: '' as AnyComponent,
     IssueStatusIcon: '' as AnyComponent,
     MilestoneStatusIcon: '' as AnyComponent
   },

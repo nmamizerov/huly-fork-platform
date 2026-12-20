@@ -16,6 +16,8 @@
   import { WithLookup } from '@hcengineering/core'
   import type { Issue } from '@hcengineering/tracker'
   import { DocNavLink } from '@hcengineering/view-resources'
+  import { NextReminder } from '@hcengineering/contact-resources'
+  import { getReminderList } from '../../reminderList'
   import tracker from '../../plugin'
   import ParentNamesPresenter from './ParentNamesPresenter.svelte'
 
@@ -28,6 +30,8 @@
   export let disabled: boolean = false
   export let maxWidth: string | undefined = undefined
   export let minWidth: string | undefined = '1rem'
+  const reminders = getReminderList()
+  $: reminder = $reminders.get(value?._id)
 </script>
 
 {#if value}
@@ -44,6 +48,9 @@
       {value.title}
     </DocNavLink>
   </span>
+  {#if reminder}
+    <NextReminder {reminder} />
+  {/if}
   {#if showParent}
     <ParentNamesPresenter {value} />
   {/if}

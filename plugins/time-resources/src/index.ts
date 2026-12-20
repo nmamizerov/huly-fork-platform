@@ -24,6 +24,7 @@ import ApplicantPresenter from './components/presenters/ApplicantPresenter.svelt
 import WorkSlotElement from './components/WorkSlotElement.svelte'
 import EditWorkSlot from './components/EditWorkSlot.svelte'
 import EditToDo from './components/EditToDo.svelte'
+import CrmReminders from './components/CrmReminders.svelte'
 import CreateToDoPopup from './components/CreateToDoPopup.svelte'
 import NotificationToDoPresenter from './components/NotificationToDoPresenter.svelte'
 import PriorityEditor from './components/PriorityEditor.svelte'
@@ -43,6 +44,7 @@ export default async (): Promise<Resources> => ({
     ApplicantPresenter,
     EditWorkSlot,
     WorkSlotElement,
+    CrmReminders,
     CreateToDoPopup,
     EditToDo,
     NotificationToDoPresenter,

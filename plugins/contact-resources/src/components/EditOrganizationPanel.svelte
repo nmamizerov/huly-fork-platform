@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TrackerDeals from './TrackerDeals.svelte'
   import { AttachmentStyleBoxCollabEditor } from '@hcengineering/attachment-resources'
   import core, { Class, Doc, Mixin, Ref } from '@hcengineering/core'
   import notification from '@hcengineering/notification'
@@ -141,6 +142,7 @@
 
     <div class="flex-col flex-grow flex-no-shrink step-tb-6">
       <EditOrganization {object} {readonly} />
+      <TrackerDeals {object} />
       <div class="flex-col flex-grow w-full mt-6 relative">
         <AttachmentStyleBoxCollabEditor
           focusIndex={30}

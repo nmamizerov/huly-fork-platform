@@ -13,13 +13,13 @@
 // limitations under the License.
 -->
 <script lang="ts">
-  import { EmployeeBox, getPersonRefByPersonIdCb } from '@hcengineering/contact-resources'
-  import core, { Class, ClassifierKind, Doc, Mixin, Ref } from '@hcengineering/core'
-  import { AttributeBarEditor, createQuery, getClient, KeyedAttribute } from '@hcengineering/presentation'
-  import { Person } from '@hcengineering/contact'
+  import { DealParty, EmployeeBox, getPersonRefByPersonIdCb } from '@hcengineering/contact-resources'
+  import core, { Class, ClassifierKind, Doc, Mixin, Ref, type RefTo } from '@hcengineering/core'
+  import { AttributeBarEditor, createQuery, getAttribute, getClient, KeyedAttribute } from '@hcengineering/presentation'
+  import contact, { type Contact, type Person } from '@hcengineering/contact'
   import tags from '@hcengineering/tags'
   import type { Issue } from '@hcengineering/tracker'
-  import { Component, Label } from '@hcengineering/ui'
+  import { type AnyComponent, Component, Label } from '@hcengineering/ui'
   import {
     getDocMixins,
     getFiltredKeys,
@@ -29,6 +29,8 @@
   } from '@hcengineering/view-resources'
 
   import tracker from '../../../plugin'
+  import { additionalContacts } from '../../../dealMembers'
+  import DealContacts from './DealContacts.svelte'
   import ComponentEditor from '../../components/ComponentEditor.svelte'
   import MilestoneEditor from '../../milestones/MilestoneEditor.svelte'
   import AssigneeEditor from '../AssigneeEditor.svelte'
@@ -40,6 +42,7 @@
 
   export let issue: Issue
   export let showAllMixins: boolean = false
+  const reminders = 'time:component:CrmReminders' as AnyComponent
   export let readonly = false
 
   const query = createQuery()
@@ -84,6 +87,19 @@
 
   const allowedCollections = ['collaborators']
 
+  function partyTarget ({ attr }: KeyedAttribute): Ref<Class<Contact>> | undefined {
+    if (!attr.isCustom || attr.type._class !== core.class.RefTo) return
+    const target = (attr.type as RefTo<Contact>).to
+    if (target === contact.class.Person || target === contact.class.Organization) return target
+  }
+
+  function getDealFields (fields: KeyedAttribute[]) {
+    const extra = fields.find(f => f.key === additionalContacts && f.attr.type._class === core.class.ArrOf)
+    const primary = fields.find(f => partyTarget(f) === contact.class.Person)
+    const company = fields.find(f => partyTarget(f) === contact.class.Organization)
+    if (primary && company && extra) return { primary, company, extra }
+  }
+
   function getMixinKeys (mixin: Ref<Mixin<Doc>>): KeyedAttribute[] {
     const mixinClass = hierarchy.getClass(mixin)
     const filtredKeys = getFiltredKeys(
@@ -92,7 +108,9 @@
       [],
       hierarchy.isMixin(mixinClass.extends as Ref<Class<Doc>>) ? mixinClass.extends : issue._class
     )
-    return filtredKeys.filter((key) => !isCollectionAttr(hierarchy, key) || allowedCollections.includes(key.key))
+    return filtredKeys
+      .filter((key) => !isCollectionAttr(hierarchy, key) || allowedCollections.includes(key.key))
+      .sort((a, b) => Number(partyTarget(b) != null) - Number(partyTarget(a) != null))
   }
 
   $: updateKeys(issue._class, ignoreKeys)
@@ -226,11 +244,23 @@
     {/each}
   {/if}
 
+  {#key issue._id}
+    <Component is={reminders} props={{ object: issue, readonly: readonly || $restrictionStore.readonly }} />
+  {/key}
   {#each mixins as mixin}
     {@const mixinKeys = getMixinKeys(mixin._id)}
+    {@const deal = getDealFields(mixinKeys)}
+    {@const otherKeys = deal ? mixinKeys.filter(k => !Object.values(deal).includes(k)) : mixinKeys}
     {#if mixinKeys.length}
       <div class="divider" />
-      {#each mixinKeys as key (typeof key === 'string' ? key : key.key)}
+      {#if deal}
+        {#key issue._id}
+          <DealContacts {issue} mixin={mixin._id} {...deal} {readonly} />
+        {/key}
+      {/if}
+      {#each otherKeys as key (typeof key === 'string' ? key : key.key)}
+        {@const target = partyTarget(key)}
+        {@const id = target && getAttribute(client, issue, key)}
         <AttributeBarEditor
           {key}
           identifier={issue.identifier}
@@ -240,6 +270,11 @@
           showHeader={true}
           size={'medium'}
         />
+        {#if target && id}
+          {#key id}
+            <DealParty {target} {id} readonly={readonly || key.attr.readonly || key.attr.automationOnly} />
+          {/key}
+        {/if}
       {/each}
     {/if}
   {/each}

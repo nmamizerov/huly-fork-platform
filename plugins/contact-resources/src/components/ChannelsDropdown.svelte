@@ -18,7 +18,7 @@
   import contact from '@hcengineering/contact'
   import { AttachedData, Doc, Ref, toIdMap } from '@hcengineering/core'
   import notification, { DocNotifyContext, InboxNotification } from '@hcengineering/notification'
-  import { Asset, IntlString, getResource } from '@hcengineering/platform'
+  import { Asset, IntlString, getEmbeddedLabel, getResource } from '@hcengineering/platform'
   import presentation, { getClient } from '@hcengineering/presentation'
   import {
     Action,
@@ -50,6 +50,7 @@
   export let shape: 'circle' | undefined = undefined
   export let integrations: Set<Ref<Doc>> = new Set<Ref<Doc>>()
   export let focusIndex = -1
+  export let showValues = false
   export let restricted: Ref<ChannelProvider>[] = []
 
   let contextByDocStore: Writable<Map<Ref<Doc>, DocNotifyContext>> = writable(new Map())
@@ -330,6 +331,7 @@
     class="{displayItems.length === 0 ? 'clear-mins' : 'buttons-group'} {kind === 'no-border'
       ? 'xsmall-gap'
       : 'xxsmall-gap'}"
+    class:expanded={showValues}
     class:short={displayItems.length > 4 && length === 'short'}
     class:tiny={displayItems.length > 2 && length === 'tiny'}
   >
@@ -341,7 +343,8 @@
         icon={item.icon}
         kind={highlighted.includes(item.provider) ? 'dangerous' : kind}
         {size}
-        {shape}
+        label={showValues ? getEmbeddedLabel(item.value) : undefined}
+        shape={showValues ? undefined : shape}
         highlight={item.integration || item.notification}
         on:click={(ev) => {
           if (editable && item.canEdit) {
@@ -382,3 +385,11 @@
     {/if}
   </div>
 {/if}
+
+<style>
+  .expanded {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem;
+  }
+</style>
