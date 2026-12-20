@@ -59,6 +59,8 @@ import core, {
   type Client,
   type Doc,
   type DocumentQuery,
+  AccountRole,
+  hasAccountRole,
   getCurrentAccount,
   type Hierarchy,
   type IdMap,
@@ -922,4 +924,11 @@ export function getPersonByPersonRefStore (
 
 export function hideInactive (value: any, query: DocumentQuery<Doc>): DocumentQuery<Doc> {
   return value === true ? { ...query, active: true } : query
+}
+
+// Keep the same edit permissions as the 0.7.426 person panel.
+export function canEditPersonContactDetails (person: Person): boolean {
+  return getCurrentEmployee() === person._id ||
+    !getClient().getHierarchy().hasMixin(person, contact.mixin.Employee) ||
+    hasAccountRole(getCurrentAccount(), AccountRole.Maintainer)
 }
