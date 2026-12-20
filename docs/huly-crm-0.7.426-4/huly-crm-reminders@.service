@@ -1,0 +1,21 @@
+[Unit]
+Description=Huly CRM personal Inbox reminders (%i)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+LoadCredential=account.json:/etc/huly-crm-reminders/accounts/%i.json
+ExecStart=/usr/bin/python3 -I /usr/local/lib/huly-crm-reminders/notify.py
+Restart=always
+RestartSec=30
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+IPAddressDeny=any
+IPAddressAllow=localhost
+
+[Install]
+WantedBy=multi-user.target

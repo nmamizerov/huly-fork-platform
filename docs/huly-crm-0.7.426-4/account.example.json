@@ -1,0 +1,7 @@
+{
+  "workspace": "<workspace UUID from selectWorkspace>",
+  "account": "<account UUID>",
+  "employee": "<employee Person document ID>",
+  "social": "<primarySocialId of that same account>",
+  "token": "<workspace token for this employee>"
+}

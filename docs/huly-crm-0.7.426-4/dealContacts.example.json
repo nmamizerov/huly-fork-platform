@@ -1,0 +1,19 @@
+{
+  "attributeOf": "<TaskType.targetClass>",
+  "name": "dealContacts",
+  "label": "embedded:embedded:Дополнительные контакты",
+  "isCustom": true,
+  "hidden": false,
+  "readonly": false,
+  "required": false,
+  "automationOnly": false,
+  "type": {
+    "_class": "core:class:ArrOf",
+    "label": "core:string:Array",
+    "of": {
+      "_class": "core:class:RefTo",
+      "label": "core:string:Ref",
+      "to": "contact:class:Person"
+    }
+  }
+}
